@@ -1,0 +1,14 @@
+
+MULTI-STOCK BACKTEST WITH MARKET FILTER
+
+Stocks tested 100
+Initial capital 10000
+Final portfolio value 9223.25
+Total return -7.77%
+Completed trades 182
+Winning trades 62
+Losing trades 120
+Win rate 34.07%
+Maximum drawdown -12.47%
+Open positions 5
+Remaining cash 3274.33

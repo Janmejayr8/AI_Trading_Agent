@@ -1,0 +1,26 @@
+
+# Virtual environment
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+
+# Environment variables and secrets
+.env
+.env.*
+
+# IDE files
+.vscode/
+.idea/
+
+# Temporary files
+*.log
+.DS_Store
+
+# Generated trading outputs
+data/completed_trade_analysis.csv
+data/portfolio_equity.csv
+data/portfolio_trades.csv
+data/trading_signals.csv

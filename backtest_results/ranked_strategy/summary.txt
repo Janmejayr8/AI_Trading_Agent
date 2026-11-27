@@ -1,0 +1,20 @@
+
+RANKED STRATEGY - BACKTEST RESULTS
+---------------------------------
+
+Stocks Tested: 100
+Initial Capital: ₹10,000
+Final Portfolio Value: ₹9,737.80
+Total Return: -2.62%
+
+Completed Trades: 187
+Winning Trades: 66
+Losing Trades: 121
+Win Rate: 35.29%
+
+Maximum Drawdown: -7.02%
+Open Positions: 5
+Remaining Cash: ₹3,220.03
+
+Benchmark (NIFTY 100): -1.05%
+Strategy Underperformance: 1.57 percentage points
