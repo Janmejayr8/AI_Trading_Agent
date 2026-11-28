@@ -9,7 +9,7 @@ __pycache__/
 
 # Environment variables and secrets
 .env
-.env.*
+.env.* 
 
 # IDE files
 .vscode/
@@ -24,3 +24,5 @@ data/completed_trade_analysis.csv
 data/portfolio_equity.csv
 data/portfolio_trades.csv
 data/trading_signals.csv
+
+backtest_results/strategy_b_walk_forward/
