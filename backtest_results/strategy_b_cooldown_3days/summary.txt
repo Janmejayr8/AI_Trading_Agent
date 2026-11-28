@@ -1,0 +1,9 @@
+STRATEGY B WALK-FORWARD RESULTS
+===================================
+Initial Capital: Rs. 10000.00
+Final Portfolio: Rs. 9721.33
+Total Return: -2.79%
+Completed Trades: 84
+Winning Trades: 30
+Losing Trades: 54
+Win Rate: 35.71%
