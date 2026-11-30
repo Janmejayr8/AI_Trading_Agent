@@ -39,7 +39,25 @@ df["ATR_14"] = df["TR"].ewm(
     min_periods=14
 ).mean()
 
-# 5. Existing market trend classification (unchanged)
+# 5. Classify market regime using EMA50 and its slope
+
+def classify_market(row):
+
+    if pd.isna(row["EMA_50_Slope"]):
+        return "UNKNOWN"
+
+    if row["Close"] > row["EMA_50"] and row["EMA_50_Slope"] > 0.10:
+        return "BULLISH"
+
+    elif row["Close"] < row["EMA_50"] and row["EMA_50_Slope"] < -0.10:
+        return "BEARISH"
+
+    else:
+        return "SIDEWAYS"
+
+df["Market_Regime"] = df.apply(classify_market, axis=1)
+
+# 6. Existing market trend classification (unchanged)
 df["Market_Trend"] = df.apply(
     lambda row: "BULLISH"
     if row["Close"] > row["EMA_50"]
@@ -70,3 +88,29 @@ print("\nMARKET TREND DISTRIBUTION")
 print("-------------------------")
 
 print(df["Market_Trend"].value_counts())
+
+print("\nMARKET REGIME DISTRIBUTION")
+print("--------------------------")
+print(df["Market_Regime"].value_counts())
+
+# MARKET REGIME TRANSITION ANALYSIS
+
+print("\nMARKET REGIME TRANSITIONS")
+print("-------------------------")
+
+df["Previous_Regime"] = df["Market_Regime"].shift(1)
+
+transitions = df[
+    df["Market_Regime"] != df["Previous_Regime"]
+].copy()
+
+print("Total regime changes:", len(transitions) - 1)
+
+print("\nTransition dates:")
+print(
+    transitions[[
+        "Date",
+        "Previous_Regime",
+        "Market_Regime"
+    ]].to_string(index=False)
+)
