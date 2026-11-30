@@ -12,13 +12,34 @@ df["Date"] = pd.to_datetime(df["Date"])
 
 df = df.sort_values("Date").reset_index(drop=True)
 
-# Calculate 50-day Exponential Moving Average
+# 1. Calculate 50-day EMA
 df["EMA_50"] = df["Close"].ewm(
     span=50,
     adjust=False
 ).mean()
 
-# Determine market trend
+# 2. Calculate EMA50 slope over 5 trading sessions (%)
+df["EMA_50_Slope"] = (
+    (df["EMA_50"] / df["EMA_50"].shift(5)) - 1
+) * 100
+
+# 3. Calculate True Range
+previous_close = df["Close"].shift(1)
+
+df["TR"] = pd.concat([
+    df["High"] - df["Low"],
+    (df["High"] - previous_close).abs(),
+    (df["Low"] - previous_close).abs()
+], axis=1).max(axis=1)
+
+# 4. Calculate ATR over 14 sessions
+df["ATR_14"] = df["TR"].ewm(
+    alpha=1/14,
+    adjust=False,
+    min_periods=14
+).mean()
+
+# 5. Existing market trend classification (unchanged)
 df["Market_Trend"] = df.apply(
     lambda row: "BULLISH"
     if row["Close"] > row["EMA_50"]
@@ -26,41 +47,26 @@ df["Market_Trend"] = df.apply(
     axis=1
 )
 
+# Save updated indicators
 output_file = BASE_DIR / "data" / "nifty100_index_indicators.csv"
 
 df.to_csv(output_file, index=False)
 
-print("\nNIFTY 100 MARKET TREND")
-print("-------------------------")
+print("\nNIFTY 100 MARKET INDICATORS")
+print("---------------------------")
 
 print(df[[
     "Date",
     "Close",
     "EMA_50",
+    "EMA_50_Slope",
+    "ATR_14",
     "Market_Trend"
 ]].tail(10).to_string(index=False))
 
 print("\nSaved:", output_file)
 
-
 print("\nMARKET TREND DISTRIBUTION")
 print("-------------------------")
 
 print(df["Market_Trend"].value_counts())
-
-print("\nTREND PERCENTAGES")
-
-print(
-    df["Market_Trend"]
-    .value_counts(normalize=True)
-    .mul(100)
-    .round(2)
-)
-
-print("\nBEARISH DATES")
-
-print(
-    df[df["Market_Trend"] == "BEARISH"][
-        ["Date", "Close", "EMA_50"]
-    ].head(15).to_string(index=False)
-)
