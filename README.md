@@ -34,6 +34,28 @@ app.py            Streamlit dashboard (read-only)
 tests/            pytest suite (24 tests)
 config.json       strategy/risk settings
 ```
+## Installation
+
+### Requirements
+- Python 3.11 or newer
+- Git
+
+### Setup (Windows PowerShell)
+
+```powershell
+# Clone the repository
+git clone -b strategy-b --single-branch https://github.com/Janmejayr8/AI_Trading_Agent.git
+cd AI_Trading_Agent
+
+# Create a virtual environment
+py -m venv venv
+
+# Install dependencies
+.\venv\Scripts\python.exe -m pip install --upgrade pip
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+After installation, follow the Quick Start commands below.
 
 ## Quick start
 

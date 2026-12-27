@@ -8,6 +8,7 @@ places trades.
 """
 import sys
 from pathlib import Path
+from tkinter.ttk import Entry
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "src"))
 
@@ -81,10 +82,46 @@ with tab_paper:
         else:
             st.metric("Cash", f"Rs. {state['cash']:,.2f}")
             positions = state.get("positions", {})
+
             if positions:
-                st.dataframe(pd.DataFrame(positions).T, use_container_width=True)
+                position_rows = []
+                for ticker, pos in positions.items():
+                    if ticker not in market_data or market_data[ticker].empty:
+                        continue
+
+                    current_price = float(market_data[ticker]["Close"].iloc[-1])
+                    quantity = int(pos["quantity"])
+                    entry_price = float(pos["entry_price"])
+                    market_value = current_price * quantity
+                    unrealized_pnl = (current_price - entry_price) * quantity
+
+                    position_rows.append({
+                        "Ticker": ticker,
+                        "Quantity": quantity,
+                        "Entry Price": round(entry_price, 2),
+                        "Current Price": round(current_price, 2),
+                        "Market Value": round(market_value, 2),
+                        "Unrealized P&L": round(unrealized_pnl, 2),
+                        "Stop Loss": round(float(pos["stop_loss"]), 2),
+                        "Take Profit": round(float(pos["take_profit"]), 2),
+                        "Entry Date": pos["entry_date"],
+                    })
+
+                if position_rows:
+                    portfolio_df = pd.DataFrame(position_rows)
+                    st.dataframe(portfolio_df, use_container_width=True)
+                    st.metric("Unrealized P&L", f"Rs. {portfolio_df['Unrealized P&L'].sum():,.2f}")
+                    total_market_value = portfolio_df["Market Value"].sum()
+                    total_equity = float(state["cash"]) + total_market_value
+                    st.metric("Total Portfolio Equity",f"Rs. {total_equity:,.2f}")
+                    initial_capital = 10000.0
+                    total_return = ((total_equity - initial_capital) / initial_capital) * 100
+                    st.metric("Total Return",f"{total_return:.2f}%")
+                else:
+                    st.warning("No positions with available market data.")
             else:
                 st.write("No open positions.")
+
             trades = store.trades_dataframe()
             if not trades.empty:
                 st.subheader("Paper trade history")
