@@ -1,3 +1,4 @@
+﻿from datetime import date
 from pathlib import Path
 import pandas as pd
 import numpy as np
@@ -269,9 +270,12 @@ def get_ranked_candidates(portfolio, market_data, index_df, date, market_trend, 
 
         row = previous_data.iloc[-1]
 
-        # BULLISH MARKET: Use Strategy A conditions
-        if market_trend == "BULLISH":
+        # Skip entries when market regime is unknown
+        if market_trend == "UNKNOWN":
+            continue
 
+        # BULLISH MARKET
+        if market_trend == "BULLISH":
             signal = generate_signal(row)
 
             if signal != "BUY":
@@ -279,9 +283,8 @@ def get_ranked_candidates(portfolio, market_data, index_df, date, market_trend, 
 
             relative_strength = None
 
-        # BEARISH MARKET: Use strict Strategy B conditions
-        else:
-
+        # BEARISH MARKET
+        elif market_trend == "BEARISH":
             signal = generate_bearish_signal(row)
 
             if signal != "BUY":
@@ -304,7 +307,16 @@ def get_ranked_candidates(portfolio, market_data, index_df, date, market_trend, 
                 (row["MACD"] - row["MACD_Signal"])
                 / row["Close"]
             ) * 100,
-            "Relative_Strength": relative_strength
+            "Relative_Strength": relative_strength,
+        "Entry_Indicators": {
+            "Signal_Date": str(previous_data.index[-1].date()),
+            "Close": float(row["Close"]),
+            "EMA_20": float(row["EMA_20"]),
+            "EMA_50": float(row["EMA_50"]),
+            "RSI_14": float(row["RSI_14"]),
+            "MACD": float(row["MACD"]),
+            "MACD_Signal": float(row["MACD_Signal"])
+            }
         })
 
     return rank_candidates(candidates)
@@ -331,8 +343,8 @@ def initialize_portfolio():
 
 def calculate_quantity(cash, entry_price, risk_per_trade):
     risk_amount = cash * risk_per_trade
-    stop_distance = entry_price * STOP_LOSS
 
+    stop_distance = entry_price * STOP_LOSS
     risk_quantity = int(risk_amount / stop_distance)
     cash_quantity = int(cash / (entry_price * (1 + TRANSACTION_COST)))
 
@@ -344,7 +356,7 @@ def calculate_quantity(cash, entry_price, risk_per_trade):
 # =====================================
 
 
-def execute_buy(portfolio, ticker, price, date, risk_per_trade, market_trend):
+def execute_buy(portfolio, ticker, price, date, risk_per_trade, market_trend, entry_indicators=None):
     quantity = calculate_quantity(
         portfolio["cash"],
         price,
@@ -352,14 +364,14 @@ def execute_buy(portfolio, ticker, price, date, risk_per_trade, market_trend):
     )
 
     if quantity <= 0:
-        return
+        return False
 
     cost = quantity * price
     fee = cost * TRANSACTION_COST
     total_cost = cost + fee
 
     if total_cost > portfolio["cash"]:
-        return
+        return False
 
     portfolio["cash"] -= total_cost
 
@@ -368,7 +380,10 @@ def execute_buy(portfolio, ticker, price, date, risk_per_trade, market_trend):
         "entry_price": price,
         "stop_loss": price * (1 - STOP_LOSS),
         "take_profit": price * (1 + TAKE_PROFIT),
-        "entry_date": date
+        "entry_date": date,
+        "entry_market_trend": market_trend,
+        "risk_per_trade": risk_per_trade,
+        "entry_indicators": entry_indicators or {}
     }
 
     portfolio["trades"].append({
@@ -377,18 +392,20 @@ def execute_buy(portfolio, ticker, price, date, risk_per_trade, market_trend):
         "Action": "BUY",
         "Price": price,
         "Quantity": quantity,
+        "Fees": fee,
         "Reason": "Strategy B buy signal",
         "Market_Trend": market_trend,
         "Risk_Per_Trade": risk_per_trade
-
     })
 
+    return True
 
 # =====================================
 # 13. EXECUTE SELL ORDER
 # =====================================
 
-def execute_sell(portfolio, ticker, price, date, reason):
+
+def execute_sell(portfolio, ticker, price, date, reason, market_trend):
 
     if ticker not in portfolio["positions"]:
         return False
@@ -396,33 +413,37 @@ def execute_sell(portfolio, ticker, price, date, reason):
     position = portfolio["positions"][ticker]
 
     quantity = position["quantity"]
-
     entry_price = position["entry_price"]
 
     sell_value = quantity * price
-
     fees = sell_value * TRANSACTION_COST
-
     net_sell_value = sell_value - fees
 
     buy_cost = quantity * entry_price
-
     buy_fees = buy_cost * TRANSACTION_COST
 
     profit_loss = net_sell_value - buy_cost - buy_fees
 
     portfolio["cash"] += net_sell_value
 
+
     portfolio["trades"].append({
         "Date": date,
+        "Entry_Date": position["entry_date"],
         "Ticker": ticker,
         "Action": "SELL",
         "Price": price,
         "Quantity": quantity,
         "Fees": fees,
         "P&L": profit_loss,
-        "Reason": reason
+        "Reason": reason,
+        "Entry_Market_Trend": position["entry_market_trend"],
+        "Exit_Market_Trend": market_trend,
+        "Entry_Risk_Per_Trade": position["risk_per_trade"],
+        "Entry_Indicators": position["entry_indicators"]
+
     })
+
 
     del portfolio["positions"][ticker]
 
@@ -432,7 +453,7 @@ def execute_sell(portfolio, ticker, price, date, reason):
 # 14. MONITOR OPEN POSITIONS
 # =====================================
 
-def monitor_positions(portfolio, market_data, date):
+def monitor_positions(portfolio, market_data, index_df, date):
 
     exited_today = set()
 
@@ -483,7 +504,8 @@ def monitor_positions(portfolio, market_data, date):
                 ticker,
                 exit_price,
                 date,
-                reason
+                reason,
+                get_market_trend(index_df, date)
             )
 
             exited_today.add(ticker)
@@ -495,7 +517,7 @@ def monitor_positions(portfolio, market_data, date):
 # =====================================
 
 
-def monitor_sell_signals(portfolio, market_data, date):
+def monitor_sell_signals(portfolio, market_data, index_df, date):
 
     exited_today = set()
 
@@ -531,7 +553,8 @@ def monitor_sell_signals(portfolio, market_data, date):
                 ticker,
                 row["Open"],
                 date,
-                "Sell signal"
+                "Sell signal",
+                get_market_trend(index_df, date)
             )
 
             exited_today.add(ticker)
@@ -560,14 +583,14 @@ def run_backtest(market_data, index_df):
 
         # 1. Monitor stop-loss and take-profit
         price_exits = monitor_positions(
-            portfolio, market_data, date
+            portfolio, market_data, index_df, date
         )
 
         exited_today.update(price_exits)
 
         # 2. Monitor SELL signals
         signal_exits = monitor_sell_signals(
-            portfolio, market_data, date
+            portfolio, market_data, index_df, date
         )
 
         exited_today.update(signal_exits)
@@ -576,7 +599,7 @@ def run_backtest(market_data, index_df):
         market_trend = get_market_trend(index_df, date)
 
         # 4. Generate BUY candidates in both market conditions
-        
+
         market_dates = index_df.index
 
         ranked = get_ranked_candidates(
@@ -615,15 +638,48 @@ def run_backtest(market_data, index_df):
 
             row = stock_df.loc[date]
 
-            
-            execute_buy(
+            bought = execute_buy(
                 portfolio,
                 ticker,
                 row["Open"],
                 date,
                 risk_per_trade,
-                market_trend
-            )
+                market_trend,
+                candidate["Entry_Indicators"]
+)
+
+            # Check same-day stop-loss and take-profit
+            if bought:
+                position = portfolio["positions"][ticker]
+
+                stop_price = position["stop_loss"]
+                target_price = position["take_profit"]
+
+                exit_price = None
+                exit_reason = None
+
+                if row["Low"] <= stop_price:
+                    exit_price = stop_price
+                    exit_reason = "Stop-loss"
+
+                elif row["High"] >= target_price:
+                    exit_price = target_price
+                    exit_reason = "Take-profit"
+
+                if exit_price is not None:
+
+                    execute_sell(
+                        portfolio,
+                        ticker,
+                        exit_price,
+                        date,
+                        exit_reason,
+                        get_market_trend(index_df, date)
+                    )
+
+                    exited_today.add(ticker)
+
+
 
         # 5. Calculate daily portfolio value
         stock_value = 0
@@ -659,7 +715,7 @@ def run_backtest(market_data, index_df):
 # 17. PERFORMANCE EVALUATION
 # =====================================
 
-def evaluate_performance(portfolio):
+def evaluate_performance(portfolio, index_df):
 
     equity_df = pd.DataFrame(
         portfolio["equity_history"]
@@ -675,11 +731,36 @@ def evaluate_performance(portfolio):
 
     final_value = equity_df.iloc[-1]["Total_Equity"]
 
-    total_return = (
-        (final_value / INITIAL_CAPITAL) - 1
+    total_return = ((final_value / INITIAL_CAPITAL) - 1) * 100
+
+    test_start = equity_df["Date"].iloc[0]
+    test_end = equity_df["Date"].iloc[-1]
+
+    benchmark_data = index_df[
+        index_df.index < test_start
+    ]
+
+    benchmark_end = index_df[
+        index_df.index <= test_end
+    ]
+
+    if benchmark_data.empty or benchmark_end.empty:
+        raise ValueError("Insufficient NIFTY benchmark data.")
+
+    benchmark_start_price = benchmark_data.iloc[-1]["Close"]
+    benchmark_end_price = benchmark_end.iloc[-1]["Close"]
+
+    benchmark_return = (
+        benchmark_end_price / benchmark_start_price - 1
     ) * 100
 
-    equity_df["Peak"] = equity_df["Total_Equity"].cummax()
+    outperformance = total_return - benchmark_return
+
+    equity_df["Peak"] = (
+        equity_df["Total_Equity"]
+        .cummax()
+        .clip(lower=INITIAL_CAPITAL)
+    )
 
     equity_df["Drawdown"] = (
         (equity_df["Total_Equity"] / equity_df["Peak"]) - 1
@@ -696,16 +777,17 @@ def evaluate_performance(portfolio):
         sell_trades = trades_df[
             trades_df["Action"] == "SELL"
         ]
+        if not sell_trades.empty:
 
-        completed_trades = len(sell_trades)
+            completed_trades = len(sell_trades)
 
-        winning_trades = (
-            sell_trades["P&L"] > 0
-        ).sum()
+            winning_trades = (
+                sell_trades["P&L"] > 0
+                ).sum()
 
-        losing_trades = (
-            sell_trades["P&L"] <= 0
-        ).sum()
+            losing_trades = (
+                sell_trades["P&L"] <= 0
+                ).sum()
 
     win_rate = (
         winning_trades / completed_trades * 100
@@ -715,9 +797,11 @@ def evaluate_performance(portfolio):
     print("\nWALK-FORWARD BACKTEST RESULTS")
     print("-----------------------------")
 
-    print("Initial Capital: ₹", INITIAL_CAPITAL)
-    print("Final Portfolio: ₹", round(final_value, 2))
+    print("Initial Capital: â‚¹", INITIAL_CAPITAL)
+    print("Final Portfolio: â‚¹", round(final_value, 2))
     print("Total Return:", round(total_return, 2), "%")
+    print("NIFTY 100 Return:", round(benchmark_return, 2), "%")
+    print("Outperformance:", round(outperformance, 2), "percentage points")
 
     print("Completed Trades:", completed_trades)
     print("Winning Trades:", winning_trades)
@@ -727,16 +811,16 @@ def evaluate_performance(portfolio):
     print("Maximum Drawdown:", round(max_drawdown, 2), "%")
 
     print("Open Positions:", len(portfolio["positions"]))
-    print("Remaining Cash: ₹", round(portfolio["cash"], 2))
+    print("Remaining Cash: â‚¹", round(portfolio["cash"], 2))
 
-    return equity_df, trades_df
+    return equity_df, trades_df, benchmark_return, outperformance
 
 # =====================================
 # 18. SAVE BACKTEST RESULTS
 # =====================================
 
 
-def save_results(equity_df, trades_df):
+def save_results(equity_df, trades_df, benchmark_return, outperformance):
 
     RESULT_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -764,15 +848,18 @@ def save_results(equity_df, trades_df):
         summary.append(f"Initial Capital: Rs. {initial_value:.2f}")
         summary.append(f"Final Portfolio: Rs. {final_value:.2f}")
         summary.append(f"Total Return: {total_return:.2f}%")
+        summary.append(f"NIFTY 100 Return: {benchmark_return:.2f}%")
+        summary.append(f"Outperformance: {outperformance:.2f} percentage points")
 
     if not trades_df.empty:
         sell_trades = trades_df[trades_df["Action"] == "SELL"]
 
-        winning = (sell_trades["P&L"] > 0).sum()
-        losing = (sell_trades["P&L"] <= 0).sum()
-        completed = len(sell_trades)
+        if not sell_trades.empty:
+            winning = (sell_trades["P&L"] > 0).sum()
+            losing = (sell_trades["P&L"] <= 0).sum()
+            completed = len(sell_trades)
 
-        win_rate = winning / completed * 100 if completed else 0
+            win_rate = winning / completed * 100 if completed else 0
 
         summary.append(f"Completed Trades: {completed}")
         summary.append(f"Winning Trades: {winning}")
@@ -812,12 +899,6 @@ def is_in_cooldown(portfolio, ticker, current_date, market_dates):
         if last_stop_date < pd.Timestamp(d) < current_date
     )
 
-    if sessions_passed < COOLDOWN_TRADING_DAYS:
-        print(
-            f"COOLDOWN: {ticker} | "
-            f"Sessions passed: {sessions_passed}"
-        )
-
     return sessions_passed < COOLDOWN_TRADING_DAYS
 
 
@@ -848,6 +929,8 @@ if __name__ == "__main__":
         for periods in market_data.values()
         for date in periods["test"].index
     ))
+    if not all_test_dates:
+        raise ValueError("No test dates available. Check stock data.")
 
     print("First test date:", all_test_dates[0].date())
     print("Last test date:", all_test_dates[-1].date())
@@ -872,16 +955,17 @@ if __name__ == "__main__":
     )
 
     # 4. Evaluate performance
-    results = evaluate_performance(portfolio)
+    results = evaluate_performance(portfolio, index_df)
 
     if results is not None:
-
-        equity_df, trades_df = results
+        equity_df, trades_df, benchmark_return, outperformance = results
 
         # 5. Save results
         save_results(
             equity_df,
-            trades_df
+            trades_df,
+            benchmark_return,
+            outperformance
         )
 
     print("\nWalk-forward testing completed.")

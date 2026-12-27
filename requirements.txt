@@ -1,0 +1,14 @@
+# Core agent (already present in the project venv)
+pandas>=2.0
+numpy>=1.26
+yfinance>=0.2.40
+
+# Dashboard
+streamlit>=1.35
+
+# Optional (used by legacy plotting scripts only)
+matplotlib>=3.8
+python-dotenv>=1.0
+
+# Development and testing
+pytest>=8.0

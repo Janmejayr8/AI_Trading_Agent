@@ -9,7 +9,8 @@ __pycache__/
 
 # Environment variables and secrets
 .env
-.env.* 
+.env.*
+!.env.example
 
 # IDE files
 .vscode/
@@ -26,3 +27,25 @@ data/portfolio_trades.csv
 data/trading_signals.csv
 
 backtest_results/strategy_b_walk_forward/
+
+# Autonomous agent runtime state (paper portfolio DB, logs, kill switch)
+state/*.db
+state/*.db-*
+state/KILL_SWITCH
+logs/*.log
+models/*.npz
+
+# Local backups
+data/historical_backup/
+data/processed_backup/
+
+# Local runtime directories
+logs/
+models/
+state/
+
+# Market data and generated backtest results
+data/historical/
+data/processed/
+data/*.csv
+backtest_results/

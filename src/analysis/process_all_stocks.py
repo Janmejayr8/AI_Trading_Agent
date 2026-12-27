@@ -1,6 +1,7 @@
 
 from pathlib import Path
 import pandas as pd
+from src.trading_agent.indicators import clean_stock_data
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 
@@ -68,6 +69,10 @@ for file in files:
 
     try:
         df = pd.read_csv(file)
+        df = clean_stock_data(df)
+
+        if len(df) < 60:
+            raise ValueError("Insufficient valid history after cleaning")
 
         df = calculate_indicators(df)
 

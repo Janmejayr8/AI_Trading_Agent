@@ -1,0 +1,19 @@
+{
+  "strategy_mode": "ranked",
+  "initial_capital": 10000,
+  "risk_per_trade": 0.005,
+  "bearish_risk_per_trade": 0.0025,
+  "stop_loss_pct": 0.02,
+  "take_profit_pct": 0.04,
+  "transaction_cost": 0.001,
+  "max_positions": 5,
+  "cooldown_days": 0,
+  "same_day_exit_check": false,
+  "regime_slope_threshold": 0.10,
+  "use_ml_ranking": false,
+  "paper_trading": true,
+  "auto_update_data": true,
+  "download_period": "2y",
+  "loop_poll_seconds": 300,
+  "run_at": "15:45"
+}
